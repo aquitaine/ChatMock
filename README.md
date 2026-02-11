@@ -125,6 +125,25 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 - `gpt-5.1-codex-mini`
 - `codex-mini`
 
+## Model Availability Notes
+
+**⚠️ GPT-5.3 Status**: The `gpt-5.3` and `gpt-5.3-codex` models are registered in ChatMock but **may not yet be available** in ChatGPT's backend API. If you receive an error when using these models, please try `gpt-5.2` or `gpt-5.2-codex` instead, which are currently supported.
+
+**Testing model availability:**
+```bash
+# Test if a model works
+curl http://127.0.0.1:8000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "YOUR_MODEL", "messages": [{"role":"user","content":"test"}]}'
+```
+
+**Debugging errors:**
+For more detailed error information, run the server with verbose logging:
+```bash
+python chatmock.py serve --verbose
+```
+This will show the actual error messages from ChatGPT's backend API instead of generic "Upstream error" messages.
+
 # Customisation / Configuration
 
 ### Thinking effort

@@ -228,10 +228,22 @@ def chat_completions() -> Response:
             if err2 is None and upstream2 is not None and upstream2.status_code < 400:
                 upstream = upstream2
             else:
+                # Better error extraction with multiple fallback strategies
+                error_message = "Upstream error"
+                if "error" in err_body and isinstance(err_body["error"], dict):
+                    error_message = err_body["error"].get("message") or err_body["error"].get("detail") or error_message
+                elif "message" in err_body:
+                    error_message = err_body["message"]
+                elif "detail" in err_body:
+                    error_message = err_body["detail"]
+                elif upstream2 is not None and upstream2.text:
+                    error_message = upstream2.text[:200]  # Truncate long messages
+
                 err = {
                     "error": {
-                        "message": (err_body.get("error", {}) or {}).get("message", "Upstream error"),
+                        "message": error_message,
                         "code": "RESPONSES_TOOLS_REJECTED",
+                        "status_code": upstream2.status_code if upstream2 is not None else upstream.status_code,
                     }
                 }
                 if verbose:
@@ -240,7 +252,28 @@ def chat_completions() -> Response:
         else:
             if verbose:
                 print("Upstream error status=", upstream.status_code)
-            err = {"error": {"message": (err_body.get("error", {}) or {}).get("message", "Upstream error")}}
+
+            # Better error extraction with multiple fallback strategies
+            error_message = "Upstream error"
+            if "error" in err_body and isinstance(err_body["error"], dict):
+                error_message = err_body["error"].get("message") or err_body["error"].get("detail") or error_message
+            elif "message" in err_body:
+                error_message = err_body["message"]
+            elif "detail" in err_body:
+                error_message = err_body["detail"]
+            elif upstream.text:
+                error_message = upstream.text[:200]  # Truncate long messages
+
+            # Include helpful context in error response
+            err = {
+                "error": {
+                    "message": error_message,
+                    "type": "upstream_error",
+                    "status_code": upstream.status_code,
+                    "model_requested": model
+                }
+            }
+
             if verbose:
                 _log_json("OUT POST /v1/chat/completions", err)
             return jsonify(err), upstream.status_code

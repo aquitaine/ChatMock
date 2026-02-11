@@ -368,7 +368,21 @@ def ollama_chat() -> Response:
         else:
             if verbose:
                 print("/api/chat upstream error status=", upstream.status_code, " body:", json.dumps(err_body)[:2000])
-            err = {"error": (err_body.get("error", {}) or {}).get("message", "Upstream error")}
+
+            # Better error extraction with multiple fallback strategies
+            error_message = "Upstream error"
+            if "error" in err_body and isinstance(err_body["error"], dict):
+                error_message = err_body["error"].get("message") or err_body["error"].get("detail") or error_message
+            elif "message" in err_body:
+                error_message = err_body["message"]
+            elif "detail" in err_body:
+                error_message = err_body["detail"]
+            elif upstream.text:
+                error_message = upstream.text[:200]  # Truncate long messages
+
+            # Ollama error format
+            err = {"error": error_message}
+
             if verbose:
                 _log_json("OUT POST /api/chat", err)
             return jsonify(err), upstream.status_code
